@@ -247,6 +247,10 @@ textarea{width:100%;min-height:72px;border-radius:12px;border:1px solid var(--bd
 .et input,.et select,.eg input{width:100%;min-height:42px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);padding:0 10px;font-size:16px}
 .eg{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
 .eg label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px;width:150px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;font-weight:600;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .25s ease;z-index:8;max-width:calc(100% - 32px)}
+#toast.show{transform:translate(-50%,0)}
+#toast button{border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);border-radius:10px;min-height:40px;padding:0 14px;font-weight:700}
+@media(max-width:760px){#toast{bottom:84px}}
 .btn{border:0;border-radius:10px;min-height:44px;padding:0 18px;font-weight:600;background:var(--ink);color:var(--bg)}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--bd)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:13px;color:var(--mut);padding-top:10px}}
 </style>
@@ -266,6 +270,7 @@ textarea{width:100%;min-height:72px;border-radius:12px;border:1px solid var(--bd
   <div class="eg"><button class="btn" id="bexp">Baixar backup</button><label class="ghost" for="bimp" style="display:inline-flex;align-items:center;cursor:pointer;width:auto;flex-direction:row">Importar backup</label><input type="file" id="bimp" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"><span class="saved" id="bmsg"></span></div></div>
 </section>
 </main>
+<div id="toast" role="status" aria-live="polite"><span></span><button type="button">Desfazer</button></div>
 <canvas id="fx" style="position:fixed;inset:0;pointer-events:none;z-index:9;width:100%;height:100%"></canvas>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -435,10 +440,12 @@ function loadAll(){const st=store();days={};months={};
 function saveDay(dt,patch,msg){const k=key(dt),r={...rec(k),...patch};days[k]=r;renderAll();write('days/'+k,{u:+r.u||0,dm:+r.dm||0,t:!!r.t,n:String(r.n||'')},msg||'saved')}
 
 /* ações */
-$('checks').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,td=day0(TODAY),p=P((td.getDay()+6)%7),r=rec(key(td));
- if(a==='u'){const on=(+r.u||0)>=p.u;saveDay(td,{u:on?0:p.u},null);if(!on)setTimeout(()=>celebrate(document.querySelector('[data-a="u"]')),20)}
- else if(a==='d'){const on=(+r.dm||0)>=p.dm;saveDay(td,{dm:on?0:p.dm},null);if(!on)setTimeout(()=>celebrate(document.querySelector('[data-a="d"]')),20)}
- else if(a==='t'){saveDay(td,{t:!r.t},null);if(!r.t)setTimeout(()=>celebrate(document.querySelector('[data-a="t"]')),20)}
+let tt;function toast(msg,undo){const t=$('toast');t.querySelector('span').textContent=msg;const b=t.querySelector('button');b.hidden=!undo;b.onclick=()=>{undo();t.classList.remove('show')};t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5000)}
+$('checks').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,td=day0(TODAY),p=P((td.getDay()+6)%7),r={...rec(key(td))};
+ const nm={u:'Uolo',d:'DominoClub',t:'Treino'}[a],undo=()=>saveDay(td,{u:r.u,dm:r.dm,t:r.t},null);
+ const on=a==='u'?(+r.u||0)>=p.u:a==='d'?(+r.dm||0)>=p.dm:a==='t'?!!r.t:false;
+ if(nm&&on){toast(nm+' já registrado hoje',()=>saveDay(td,a==='u'?{u:0}:a==='d'?{dm:0}:{t:false},null));return}
+ if(a==='u'||a==='d'||a==='t'){saveDay(td,a==='u'?{u:p.u}:a==='d'?{dm:p.dm}:{t:true},null);toast(nm+' registrado ✓',undo);setTimeout(()=>celebrate(document.querySelector(`[data-a="${a}"]`)),20)}
  else if(a==='u-'||a==='u+')saveDay(td,{u:Math.min(16,Math.max(0,(+r.u||0)+(a==='u+'?.5:-.5)))},null);
  else if(a==='d-'||a==='d+')saveDay(td,{dm:Math.min(16,Math.max(0,(+r.dm||0)+(a==='d+'?.5:-.5)))},null)});
 $('days').addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;sel=+b.dataset.i;renderSemana()});
